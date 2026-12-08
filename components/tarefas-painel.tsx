@@ -99,6 +99,7 @@ export function TarefasPainel({
   const [responsavel, setResponsavel] = useState<string>(obraFixaId || pessoal || gestao ? TODAS : MINHAS);
   const [obra, setObra] = useState<string>(TODAS);
   const [busca, setBusca] = useState("");
+  const [soVencidas, setSoVencidas] = useState(false);
   const [criando, setCriandoEstado] = useState(abrirNova);
   const [abertaId, setAbertaId] = useState<string | null>(abrirId ?? null);
   // Clicar num aviso de tarefa estando já na tela de Tarefas só muda o endereço (?tarefa=):
@@ -167,7 +168,7 @@ export function TarefasPainel({
   const mostrarFiltroResponsavel = !pessoal;
   const mostrarFiltroObra = !pessoal && !gestao && !obraFixaId;
 
-  const filtradas = useMemo(() => {
+  const { filtradas, qtdVencidas } = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     const atuais = tarefas.map((original) => {
       const t = ajustes[original.id] ? { ...original, ...ajustes[original.id] } : original;
@@ -179,7 +180,9 @@ export function TarefasPainel({
           }
         : t;
     });
-    return atuais.filter((t) => {
+    // Vencida: ainda não concluída e com prazo anterior a hoje.
+    const vencida = (t: Tarefa) => t.status !== "concluida" && !!t.prazo && t.prazo < hoje;
+    const dosOutrosFiltros = atuais.filter((t) => {
       const ehResponsavel = (id: string) => t.responsaveis.some((r) => r.id === id);
       if (responsavel === MINHAS && !ehResponsavel(usuarioId)) return false;
       if (responsavel === SEM_RESPONSAVEL && t.responsaveis.length > 0) return false;
@@ -191,7 +194,11 @@ export function TarefasPainel({
       if (termo && !`${t.titulo} ${t.descricao}`.toLowerCase().includes(termo)) return false;
       return true;
     });
-  }, [tarefas, otimista, ajustes, responsavel, obra, busca, usuarioId]);
+    return {
+      filtradas: soVencidas ? dosOutrosFiltros.filter(vencida) : dosOutrosFiltros,
+      qtdVencidas: dosOutrosFiltros.filter(vencida).length,
+    };
+  }, [tarefas, otimista, ajustes, responsavel, obra, busca, usuarioId, soVencidas, hoje]);
 
   const secoes = useMemo(
     () =>
@@ -572,6 +579,23 @@ export function TarefasPainel({
           placeholder="Buscar tarefa..."
           className="w-full sm:w-48"
         />
+
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(
+            "gap-1.5",
+            soVencidas && "border-red-300 bg-red-100 text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-400"
+          )}
+          aria-pressed={soVencidas}
+          onClick={() => setSoVencidas((v) => !v)}
+        >
+          <Clock className="size-4" />
+          Vencidas
+          <span className={cn("rounded-full px-1.5 text-xs", qtdVencidas > 0 ? "bg-red-100 text-red-700" : "bg-muted text-muted-foreground")}>
+            {qtdVencidas}
+          </span>
+        </Button>
 
         <div className="flex rounded-md border p-0.5 sm:ml-auto" role="group" aria-label="Forma de visualizar">
           {VISOES.map((v) => (
