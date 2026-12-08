@@ -1,5 +1,6 @@
 import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfEmbutido } from "@/components/pdf-embutido";
 import type { Arquivo } from "@/lib/types";
 
 function formatDate(iso: string) {
@@ -37,11 +38,7 @@ export function CronogramaArquivo({ arquivos }: { arquivos: Arquivo[] }) {
       </div>
 
       {atual.mimeType === "application/pdf" ? (
-        <iframe
-          src={src}
-          title={atual.nomeOriginal}
-          className="h-[70vh] min-h-[420px] w-full rounded-lg border bg-muted/30"
-        />
+        <PdfEmbutido src={src} nome={atual.nomeOriginal} className="h-[70vh] min-h-[420px] w-full rounded-lg border" />
       ) : atual.mimeType.startsWith("image/") ? (
         <a href={`/arquivo/${atual.id}`} className="block overflow-hidden rounded-lg border bg-muted/30">
           {/* eslint-disable-next-line @next/next/no-img-element */}

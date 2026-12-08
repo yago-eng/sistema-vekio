@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfEmbutido } from "@/components/pdf-embutido";
 
 export function ArquivoViewer({ id, nome, mimeType }: { id: string; nome: string; mimeType: string }) {
   const router = useRouter();
@@ -48,7 +49,7 @@ export function ArquivoViewer({ id, nome, mimeType }: { id: string; nome: string
             <source src={src} type={mimeType} />
           </video>
         ) : mimeType === "application/pdf" ? (
-          <iframe src={src} title={nome} className="h-full w-full border-0" />
+          <PdfEmbutido src={src} nome={nome} className="h-full w-full" />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
             <p>Esse tipo de arquivo não pode ser visualizado aqui.</p>
