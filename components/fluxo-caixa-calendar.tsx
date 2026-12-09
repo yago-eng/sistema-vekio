@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { ChevronLeft, ChevronRight, AlertTriangle, CalendarDays, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PagamentoComObra, LancamentoComRegiao, CustoFixoComRegiao } from "@/lib/store";
 
@@ -16,6 +16,9 @@ function formatDate(iso: string) {
 }
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+type Visao = "calendario" | "lista";
+const CHAVE_VISAO = "fluxo-caixa-visao";
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
@@ -39,6 +42,20 @@ export function FluxoCaixaCalendar({
   const hojeIso = hoje.toISOString().slice(0, 10);
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth());
+  const [visao, setVisao] = useState<Visao>("calendario");
+
+  // Lembra a última visão escolhida; sem escolha salva, celular abre em lista
+  // (o calendário fica apertado em tela pequena).
+  useEffect(() => {
+    const salva = localStorage.getItem(CHAVE_VISAO);
+    if (salva === "lista" || salva === "calendario") setVisao(salva);
+    else if (window.matchMedia("(max-width: 640px)").matches) setVisao("lista");
+  }, []);
+
+  function escolherVisao(v: Visao) {
+    setVisao(v);
+    localStorage.setItem(CHAVE_VISAO, v);
+  }
 
   // Agrupa pagamentos (entradas) por dia do mês exibido
   const porDia = new Map<number, PagamentoComObra[]>();
@@ -52,18 +69,25 @@ export function FluxoCaixaCalendar({
 
   // Agrupa saídas (gastos de obra + custos fixos) por dia do mês exibido
   const saidasPorDia = new Map<number, number>();
+  const gastosObraPorDia = new Map<number, number>();
+  const custosFixosPorDia = new Map<number, number>();
   for (const l of lancamentos) {
     if (noMes(l.data, ano, mes)) {
       const d = Number(l.data.slice(8, 10));
       saidasPorDia.set(d, (saidasPorDia.get(d) ?? 0) + l.valor);
+      gastosObraPorDia.set(d, (gastosObraPorDia.get(d) ?? 0) + l.valor);
     }
   }
   for (const c of custosFixos) {
     if (noMes(c.dataVencimento, ano, mes)) {
       const d = Number(c.dataVencimento.slice(8, 10));
       saidasPorDia.set(d, (saidasPorDia.get(d) ?? 0) + c.valor);
+      custosFixosPorDia.set(d, (custosFixosPorDia.get(d) ?? 0) + c.valor);
     }
   }
+  const diasComMovimento = [...new Set([...porDia.keys(), ...saidasPorDia.keys()])].sort(
+    (a, b) => a - b
+  );
 
   // Saldo projetado do mês
   const pagamentosDoMes = pagamentos.filter((p) => noMes(p.dataPrevista, ano, mes));
@@ -161,7 +185,7 @@ export function FluxoCaixaCalendar({
         </Card>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon-sm" onClick={() => navegar(-1)}>
             <ChevronLeft className="size-4" />
@@ -173,8 +197,40 @@ export function FluxoCaixaCalendar({
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        <div className="flex rounded-lg border p-0.5">
+          <Button
+            variant={visao === "calendario" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => escolherVisao("calendario")}
+            aria-pressed={visao === "calendario"}
+          >
+            <CalendarDays className="size-3.5" />
+            Calendário
+          </Button>
+          <Button
+            variant={visao === "lista" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => escolherVisao("lista")}
+            aria-pressed={visao === "lista"}
+          >
+            <List className="size-3.5" />
+            Lista
+          </Button>
+        </div>
       </div>
 
+      {visao === "lista" ? (
+        <FluxoLista
+          ano={ano}
+          mes={mes}
+          hojeIso={hojeIso}
+          dias={diasComMovimento}
+          porDia={porDia}
+          gastosObraPorDia={gastosObraPorDia}
+          custosFixosPorDia={custosFixosPorDia}
+        />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full bg-primary/40" /> Entrada prevista
@@ -244,6 +300,8 @@ export function FluxoCaixaCalendar({
           );
         })}
       </div>
+      </>
+      )}
 
       {pagamentos.length === 0 && (
         <Card>
@@ -253,6 +311,121 @@ export function FluxoCaixaCalendar({
           </CardContent>
         </Card>
       )}
+    </div>
+  );
+}
+
+function FluxoLista({
+  ano,
+  mes,
+  hojeIso,
+  dias,
+  porDia,
+  gastosObraPorDia,
+  custosFixosPorDia,
+}: {
+  ano: number;
+  mes: number;
+  hojeIso: string;
+  dias: number[];
+  porDia: Map<number, PagamentoComObra[]>;
+  gastosObraPorDia: Map<number, number>;
+  custosFixosPorDia: Map<number, number>;
+}) {
+  if (dias.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          Nenhuma entrada ou saída em {MESES[mes]} {ano}.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {dias.map((dia) => {
+        const diaIso = `${ano}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+        const ehHoje = diaIso === hojeIso;
+        const entradas = porDia.get(dia) ?? [];
+        const gastosObra = gastosObraPorDia.get(dia) ?? 0;
+        const custosFixos = custosFixosPorDia.get(dia) ?? 0;
+        const saldo = entradas.reduce((s, p) => s + p.valor, 0) - gastosObra - custosFixos;
+        return (
+          <div
+            key={dia}
+            className={cn("rounded-lg border", ehHoje ? "border-primary bg-primary/5" : "bg-card")}
+          >
+            <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+              <span className="text-sm font-medium">
+                {DIAS_SEMANA[new Date(ano, mes, dia).getDay()]}, {formatDate(diaIso)}
+                {ehHoje && <span className="ml-2 text-xs font-normal text-primary">Hoje</span>}
+              </span>
+              <span
+                className={cn(
+                  "text-xs",
+                  saldo < 0 ? "text-destructive" : "text-muted-foreground"
+                )}
+                title="Entradas menos saídas do dia"
+              >
+                Saldo do dia: {formatCurrency(saldo)}
+              </span>
+            </div>
+            <div className="flex flex-col divide-y">
+              {entradas.map((p) => {
+                const atrasado = !p.recebido && diaIso < hojeIso;
+                return (
+                  <Link
+                    key={p.id}
+                    href={`/obras/${p.obraId}`}
+                    className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.obraNome}</p>
+                      <p className="truncate text-xs text-muted-foreground">{p.descricao}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={cn(
+                          "text-sm font-medium",
+                          p.recebido && "text-muted-foreground line-through",
+                          atrasado && "text-destructive"
+                        )}
+                      >
+                        + {formatCurrency(p.valor)}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-xs",
+                          atrasado ? "text-destructive" : "text-muted-foreground"
+                        )}
+                      >
+                        {p.recebido ? "Recebido" : atrasado ? "Em atraso" : "Previsto"}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+              {gastosObra > 0 && (
+                <div className="flex items-center justify-between gap-3 px-3 py-2">
+                  <p className="text-sm">Gastos de obra</p>
+                  <p className="shrink-0 text-sm font-medium text-amber-700 dark:text-amber-500">
+                    − {formatCurrency(gastosObra)}
+                  </p>
+                </div>
+              )}
+              {custosFixos > 0 && (
+                <div className="flex items-center justify-between gap-3 px-3 py-2">
+                  <p className="text-sm">Custos fixos</p>
+                  <p className="shrink-0 text-sm font-medium text-amber-700 dark:text-amber-500">
+                    − {formatCurrency(custosFixos)}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
