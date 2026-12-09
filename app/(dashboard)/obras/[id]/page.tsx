@@ -47,6 +47,7 @@ import { EditarObraDialog } from "@/components/editar-obra-dialog";
 import { ExcluirObraDialog } from "@/components/excluir-obra-dialog";
 import { ObraAditivoForm } from "@/components/obra-aditivo-form";
 import { ObraAditivoDeleteButton } from "@/components/obra-aditivo-delete-button";
+import { ObraAditivoEditarDialog } from "@/components/obra-aditivo-editar-dialog";
 import { PipelineStatusActions } from "@/components/pipeline-status-actions";
 import { PagamentoForm } from "@/components/pagamento-form";
 import { PagamentoList } from "@/components/pagamento-list";
@@ -452,7 +453,7 @@ export default async function ObraDetailPage({
                         <TableHead>Data</TableHead>
                         <TableHead>Descrição</TableHead>
                         <TableHead className="text-right">Valor</TableHead>
-                        <TableHead className="w-10" />
+                        <TableHead className="w-20" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -475,7 +476,14 @@ export default async function ObraDetailPage({
                             {formatCurrency(a.valor)}
                           </TableCell>
                           <TableCell>
-                            <ObraAditivoDeleteButton id={a.id} obraId={obra.id} />
+                            <div className="flex items-center justify-end gap-1">
+                              <ObraAditivoEditarDialog
+                                aditivo={a}
+                                obraId={obra.id}
+                                anexoAtual={arquivos.find((x) => x.id === a.arquivoId)?.nomeOriginal}
+                              />
+                              <ObraAditivoDeleteButton id={a.id} obraId={obra.id} />
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

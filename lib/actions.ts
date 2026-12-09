@@ -21,6 +21,7 @@ import {
   createLembrete,
   createRelatorioObra,
   createObraAditivo,
+  updateObraAditivo,
   createPagamento,
   createOrcamento,
   createOrcamentoItem,
@@ -328,6 +329,50 @@ export async function createObraAditivoAction(
         createdBy: user!.id,
       }))
     );
+  }
+
+  revalidatePath(`/obras/${obraId}`);
+  revalidatePath("/obras");
+  revalidatePath("/financeiro");
+  revalidatePath("/fluxo-caixa");
+  return {};
+}
+
+export async function updateObraAditivoAction(
+  id: string,
+  obraId: string,
+  _prevState: { error?: string } | undefined,
+  formData: FormData
+): Promise<{ error?: string }> {
+  const user = await requireAdmin();
+
+  const descricao = String(formData.get("descricao") ?? "").trim();
+  const valor = Number(formData.get("valor") ?? 0);
+  const data = String(formData.get("data") ?? "");
+
+  if (!descricao || !data || !(valor > 0)) {
+    return { error: "Preencha descrição, valor e data corretamente." };
+  }
+
+  const anexoPath = String(formData.get("anexoPath") ?? "").trim();
+  let arquivoId: string | undefined;
+  if (anexoPath) {
+    const arquivo = await createArquivo({
+      obraId,
+      categoria: "documento",
+      nomeOriginal: String(formData.get("anexoNome") ?? "").trim() || "orcamento-aditivo",
+      caminhoArmazenado: anexoPath,
+      tamanhoBytes: Number(formData.get("anexoTamanho") ?? 0),
+      mimeType: String(formData.get("anexoMime") ?? "") || "application/octet-stream",
+      enviadoPor: user.id,
+    });
+    arquivoId = arquivo.id;
+  }
+
+  try {
+    await updateObraAditivo(id, obraId, { descricao, valor, data, arquivoId });
+  } catch {
+    return { error: "Não consegui salvar o aditivo. Atualize a página e tente de novo." };
   }
 
   revalidatePath(`/obras/${obraId}`);

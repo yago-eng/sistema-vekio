@@ -320,6 +320,29 @@ export async function createObraAditivo(input: {
   return mapObraAditivo(data);
 }
 
+export async function updateObraAditivo(
+  id: string,
+  obraId: string,
+  input: { descricao: string; valor: number; data: string; arquivoId?: string }
+): Promise<void> {
+  const supabase = await createClient();
+  const patch: Record<string, unknown> = {
+    descricao: input.descricao,
+    valor: input.valor,
+    data: input.data,
+  };
+  // sem arquivo novo, o orçamento já anexado continua como está
+  if (input.arquivoId) patch.arquivo_id = input.arquivoId;
+  const { data, error } = await supabase
+    .from("obra_aditivos")
+    .update(patch)
+    .eq("id", id)
+    .eq("obra_id", obraId)
+    .select("id");
+  if (error || !data?.length) throw new Error(error?.message ?? "Aditivo não encontrado");
+  await recomputeObraAditivosTotal(obraId);
+}
+
 export async function deleteObraAditivo(id: string, obraId: string): Promise<void> {
   const supabase = await createClient();
   await supabase.from("obra_aditivos").delete().eq("id", id);
