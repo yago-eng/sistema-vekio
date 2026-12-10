@@ -1356,6 +1356,10 @@ function mapCustoFixo(row: Record<string, unknown>): CustoFixo {
     observacao: row.observacao as string,
     recorrente: Boolean(row.recorrente),
     diaRecorrencia: row.dia_recorrencia != null ? Number(row.dia_recorrencia) : null,
+    codigoBarras: (row.codigo_barras as string | null) ?? "",
+    boletoPath: (row.boleto_path as string | null) ?? null,
+    boletoNome: (row.boleto_nome as string | null) ?? null,
+    pagoEm: (row.pago_em as string | null) ?? null,
     createdBy: row.created_by as string,
     createdAt: row.created_at as string,
   };
@@ -1378,6 +1382,9 @@ export async function createCustoFixo(input: {
   observacao?: string;
   recorrente?: boolean;
   diaRecorrencia?: number | null;
+  codigoBarras?: string;
+  boletoPath?: string | null;
+  boletoNome?: string | null;
   createdBy: string;
 }): Promise<CustoFixo> {
   const supabase = await createClient();
@@ -1392,6 +1399,9 @@ export async function createCustoFixo(input: {
       status: "pendente",
       recorrente: input.recorrente ?? false,
       dia_recorrencia: input.recorrente ? input.diaRecorrencia ?? null : null,
+      codigo_barras: input.codigoBarras ?? "",
+      boleto_path: input.boletoPath ?? null,
+      boleto_nome: input.boletoNome ?? null,
       created_by: input.createdBy,
     })
     .select()
@@ -1436,7 +1446,9 @@ export async function createCustosFixosBulk(
 
 export async function updateCustoFixoStatus(id: string, status: CustoFixoStatus): Promise<void> {
   const supabase = await createClient();
-  await supabase.from("custos_fixos").update({ status }).eq("id", id);
+  const pagoEm =
+    status === "pago" ? new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null;
+  await supabase.from("custos_fixos").update({ status, pago_em: pagoEm }).eq("id", id);
 }
 
 export async function updateCustoFixo(
@@ -1449,21 +1461,34 @@ export async function updateCustoFixo(
     observacao: string;
     recorrente: boolean;
     diaRecorrencia: number | null;
+    codigoBarras: string;
+    // undefined = mantém o boleto atual; null = remove
+    boleto?: { path: string; nome: string } | null;
   }
 ): Promise<void> {
   const supabase = await createClient();
-  await supabase
-    .from("custos_fixos")
-    .update({
-      nome: input.nome,
-      regiao: input.regiao,
-      valor: input.valor,
-      data_vencimento: input.dataVencimento,
-      observacao: input.observacao,
-      recorrente: input.recorrente,
-      dia_recorrencia: input.recorrente ? input.diaRecorrencia : null,
-    })
-    .eq("id", id);
+  const patch: Record<string, unknown> = {
+    nome: input.nome,
+    regiao: input.regiao,
+    valor: input.valor,
+    data_vencimento: input.dataVencimento,
+    observacao: input.observacao,
+    recorrente: input.recorrente,
+    dia_recorrencia: input.recorrente ? input.diaRecorrencia : null,
+    codigo_barras: input.codigoBarras,
+  };
+  if (input.boleto !== undefined) {
+    patch.boleto_path = input.boleto?.path ?? null;
+    patch.boleto_nome = input.boleto?.nome ?? null;
+  }
+  const { error } = await supabase.from("custos_fixos").update(patch).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function getCustoFixo(id: string): Promise<CustoFixo | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("custos_fixos").select("*").eq("id", id).maybeSingle();
+  return data ? mapCustoFixo(data) : null;
 }
 
 export async function deleteCustoFixo(id: string): Promise<void> {

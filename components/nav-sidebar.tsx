@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/actions";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Building2, CheckSquare, LineChart, LogOut, ClipboardList, StickyNote, Receipt, CalendarClock, CalendarHeart, Users, Menu, X, Home, Star } from "lucide-react";
+import { Building2, CheckSquare, LineChart, LogOut, ClipboardList, StickyNote, Receipt, CalendarClock, CalendarHeart, Users, Menu, X, Home, Star, Wallet } from "lucide-react";
 
 const inicioItem = { href: "/inicio", label: "Início", icon: Home, active: true };
 const tarefasItem = { href: "/tarefas", label: "Tarefas", icon: CheckSquare, active: true };
@@ -19,6 +19,7 @@ const lancarGastoItem = { href: "/lancar-gasto", label: "Lançar gasto", icon: R
 const adminItems = [
   { href: "/financeiro", label: "Financeiro Global", icon: LineChart, active: true },
   { href: "/fluxo-caixa", label: "Fluxo de Caixa", icon: CalendarClock, active: true },
+  { href: "/contas-a-pagar", label: "Contas a pagar", icon: Wallet, active: true },
   { href: "/orcamentos", label: "Orçamentos", icon: ClipboardList, active: true },
   { href: "/datas-importantes", label: "Datas Importantes", icon: CalendarHeart, active: true },
   { href: "/clientes", label: "Área do Cliente", icon: Users, active: true },

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Custos Fixos agora é uma subcategoria do Financeiro Global.
+// Custos fixos agora fazem parte de Contas a pagar.
 export default function CustosFixosRedirect() {
-  redirect("/financeiro");
+  redirect("/contas-a-pagar");
 }

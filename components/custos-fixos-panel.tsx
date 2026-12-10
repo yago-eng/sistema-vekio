@@ -2,7 +2,6 @@
 
 import { Fragment, useState } from "react";
 import { REGIOES, type CustoFixo } from "@/lib/types";
-import { CustoFixoFormDialog } from "@/components/custo-fixo-form-dialog";
 import { CustoFixoRowActions } from "@/components/custo-fixo-row-actions";
 import { ReplicarCustosFixosDialog } from "@/components/replicar-custos-fixos-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +41,9 @@ export function CustosFixosPanel({ custos }: { custos: CustoFixo[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Contas a pagar mensais de cada sede</p>
+        <p className="text-sm text-muted-foreground">
+          Todas as contas por sede e ano. Marque contas para replicar em outros meses.
+        </p>
         <div className="flex items-center gap-2">
           {itensSelecionados.length > 0 && (
             <ReplicarCustosFixosDialog
@@ -50,7 +51,6 @@ export function CustosFixosPanel({ custos }: { custos: CustoFixo[] }) {
               onDone={() => setSelecionados(new Set())}
             />
           )}
-          <CustoFixoFormDialog />
         </div>
       </div>
 
@@ -91,7 +91,7 @@ export function CustosFixosPanel({ custos }: { custos: CustoFixo[] }) {
               {daRegiao.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                    Nenhum custo fixo cadastrado em {regiao} ainda.
+                    Nenhuma conta cadastrada em {regiao} ainda.
                   </CardContent>
                 </Card>
               ) : (

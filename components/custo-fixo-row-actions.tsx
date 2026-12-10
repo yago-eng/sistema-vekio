@@ -41,7 +41,11 @@ export function CustoFixoRowActions({ custoFixo }: { custoFixo: CustoFixo }) {
         size="sm"
         variant="ghost"
         disabled={pending}
-        onClick={() => startTransition(() => deleteCustoFixoAction(id))}
+        aria-label="Excluir conta"
+        onClick={() => {
+          if (!window.confirm(`Excluir a conta "${custoFixo.nome}"?`)) return;
+          startTransition(() => deleteCustoFixoAction(id));
+        }}
       >
         <Trash2 className="size-3.5 text-destructive" />
       </Button>

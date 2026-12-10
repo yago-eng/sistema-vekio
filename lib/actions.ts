@@ -33,6 +33,7 @@ import {
   updateArquivoVisibilidade,
   updateAbasVisiveisCliente,
   deleteCustoFixo,
+  getCustoFixo,
   deleteEtapa,
   deleteDataImportante,
   deleteLembrete,
@@ -1434,7 +1435,38 @@ export async function marcarNotificacoesLidasAction() {
   await marcarNotificacoesLidas(user.id);
 }
 
-// --- Custos fixos ---
+// --- Custos fixos / Contas a pagar ---
+
+function revalidarContas() {
+  revalidatePath("/contas-a-pagar");
+  revalidatePath("/financeiro");
+  revalidatePath("/fluxo-caixa");
+  revalidatePath("/inicio");
+}
+
+// Boleto da conta: só a referência do arquivo, que o navegador já enviou
+// direto pro Storage (pasta contas-a-pagar/ do bucket "arquivos").
+function boletoDoForm(formData: FormData): { path: string; nome: string } | null {
+  const path = String(formData.get("boletoPath") ?? "").trim();
+  if (!path.startsWith("contas-a-pagar/")) return null;
+  const nome = String(formData.get("boletoNome") ?? "").trim() || "boleto";
+  return { path, nome };
+}
+
+export async function criarUploadBoletoAction(
+  nomeArquivo: string
+): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  await requireAdmin();
+  const storagePath = `contas-a-pagar/${crypto.randomUUID()}-${sanitizeNomeArquivo(nomeArquivo)}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(ARQUIVOS_BUCKET)
+    .createSignedUploadUrl(storagePath);
+  if (error || !data) {
+    return { ok: false, error: "Não foi possível preparar o envio. Tente novamente." };
+  }
+  return { ok: true, path: data.path, token: data.token };
+}
 
 export async function createCustoFixoAction(
   _prevState: { error?: string } | undefined,
@@ -1460,6 +1492,7 @@ export async function createCustoFixoAction(
     return { error: "Informe um dia de recorrência válido (1 a 31)." };
   }
 
+  const boleto = boletoDoForm(formData);
   await createCustoFixo({
     nome,
     regiao,
@@ -1468,6 +1501,9 @@ export async function createCustoFixoAction(
     observacao,
     recorrente,
     diaRecorrencia,
+    codigoBarras: String(formData.get("codigoBarras") ?? "").trim().slice(0, 500),
+    boletoPath: boleto?.path ?? null,
+    boletoNome: boleto?.nome ?? null,
     createdBy: user.id,
   });
 
@@ -1501,7 +1537,7 @@ export async function createCustoFixoAction(
     if (proximosMeses.length > 0) await createCustosFixosBulk(proximosMeses);
   }
 
-  revalidatePath("/custos-fixos");
+  revalidarContas();
   return {};
 }
 
@@ -1511,7 +1547,7 @@ export async function updateCustoFixoStatusAction(id: string, status: CustoFixoS
   if (!CUSTO_FIXO_STATUS.some((s) => s.id === status)) return;
 
   await updateCustoFixoStatus(id, status);
-  revalidatePath("/custos-fixos");
+  revalidarContas();
 }
 
 export async function updateCustoFixoAction(
@@ -1539,17 +1575,25 @@ export async function updateCustoFixoAction(
     return { error: "Informe um dia de recorrência válido (1 a 31)." };
   }
 
-  await updateCustoFixo(id, {
-    nome,
-    regiao,
-    valor,
-    dataVencimento,
-    observacao,
-    recorrente,
-    diaRecorrencia,
-  });
+  const removerBoleto = formData.get("removerBoleto") === "1";
+  const boleto = boletoDoForm(formData);
+  try {
+    await updateCustoFixo(id, {
+      nome,
+      regiao,
+      valor,
+      dataVencimento,
+      observacao,
+      recorrente,
+      diaRecorrencia,
+      codigoBarras: String(formData.get("codigoBarras") ?? "").trim().slice(0, 500),
+      boleto: boleto ?? (removerBoleto ? null : undefined),
+    });
+  } catch {
+    return { error: "Não consegui salvar a conta. Tente de novo." };
+  }
 
-  revalidatePath("/custos-fixos");
+  revalidarContas();
   return {};
 }
 
@@ -1557,8 +1601,13 @@ export async function deleteCustoFixoAction(id: string) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
+  const conta = await getCustoFixo(id);
   await deleteCustoFixo(id);
-  revalidatePath("/custos-fixos");
+  if (conta?.boletoPath) {
+    const supabase = await createClient();
+    await supabase.storage.from(ARQUIVOS_BUCKET).remove([conta.boletoPath]);
+  }
+  revalidarContas();
 }
 
 function ultimoDiaDoMes(ano: number, mes: number): number {
@@ -1626,8 +1675,7 @@ export async function replicarCustosFixosAction(
   }
 
   const criados = await createCustosFixosBulk(novos);
-  revalidatePath("/custos-fixos");
-  revalidatePath("/financeiro");
+  revalidarContas();
   return { criados };
 }
 

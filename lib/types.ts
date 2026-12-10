@@ -281,6 +281,10 @@ export type CustoFixo = {
   observacao: string;
   recorrente: boolean;
   diaRecorrencia: number | null;
+  codigoBarras: string; // linha digitável / código de barras ou PIX copia-e-cola
+  boletoPath: string | null; // boleto anexado (bucket "arquivos")
+  boletoNome: string | null;
+  pagoEm: string | null; // ISO date
   createdBy: string;
   createdAt: string;
 };

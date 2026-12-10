@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { getFinanceiroGlobal, listCustosFixos, type FinanceiroAno } from "@/lib/store";
+import { getFinanceiroGlobal, type FinanceiroAno } from "@/lib/store";
 import { REGIOES } from "@/lib/types";
-import { CustosFixosPanel } from "@/components/custos-fixos-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -172,7 +171,7 @@ export default async function FinanceiroGlobalPage() {
   if (!currentUser) redirect("/login");
   if (currentUser.role !== "admin") redirect("/obras");
 
-  const [dados, custos] = await Promise.all([getFinanceiroGlobal(), listCustosFixos()]);
+  const dados = await getFinanceiroGlobal();
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,7 +185,7 @@ export default async function FinanceiroGlobalPage() {
       <Tabs defaultValue="visao">
         <TabsList>
           <TabsTrigger value="visao">Visão financeira</TabsTrigger>
-          <TabsTrigger value="custos">Custos fixos</TabsTrigger>
+          <TabsTrigger value="custos">Contas a pagar</TabsTrigger>
         </TabsList>
 
         <TabsContent value="visao" className="pt-2">
@@ -241,7 +240,20 @@ export default async function FinanceiroGlobalPage() {
         </TabsContent>
 
         <TabsContent value="custos" className="pt-2">
-          <CustosFixosPanel custos={custos} />
+          <Card>
+            <CardContent className="flex flex-col items-start gap-3 py-8">
+              <p className="text-sm text-muted-foreground">
+                Os custos fixos agora ficam na tela <strong>Contas a pagar</strong>, junto com as
+                contas avulsas, boletos e avisos de vencimento.
+              </p>
+              <Link
+                href="/contas-a-pagar"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Abrir Contas a pagar →
+              </Link>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

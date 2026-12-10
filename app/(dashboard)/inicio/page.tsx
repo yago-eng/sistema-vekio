@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
-import { listDatasImportantes, listObrasFavoritas, listTarefas, listarObrasRecentes } from "@/lib/store";
+import { listCustosFixos, listDatasImportantes, listObrasFavoritas, listTarefas, listarObrasRecentes } from "@/lib/store";
+import { ContasPagarInicio } from "@/components/contas-pagar-inicio";
 import { podeUsarFavoritas, podeUsarTarefas } from "@/lib/recursos";
 import { MinhasTarefasHoje } from "@/components/minhas-tarefas-hoje";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +19,7 @@ import {
   ArrowRight,
   MapPin,
   Star,
+  Wallet,
 } from "lucide-react";
 
 const statusObra: Record<string, string> = {
@@ -64,6 +66,7 @@ const acoesPrincipais = [
 const acoesAdmin = [
   { href: "/financeiro", label: "Financeiro Global", desc: "Faturamento e margem da empresa", icon: LineChart },
   { href: "/fluxo-caixa", label: "Fluxo de Caixa", desc: "Entradas e saídas previstas", icon: CalendarClock },
+  { href: "/contas-a-pagar", label: "Contas a pagar", desc: "Vencimentos, boletos e pagamentos", icon: Wallet },
   { href: "/orcamentos", label: "Orçamentos", desc: "Propostas e precificação", icon: ClipboardList },
   { href: "/datas-importantes", label: "Datas Importantes", desc: "Prazos e compromissos", icon: CalendarHeart },
   { href: "/clientes", label: "Área do Cliente", desc: "Acessos e abas visíveis por cliente", icon: Users },
@@ -95,6 +98,15 @@ export default async function InicioPage() {
       : null;
   const favoritas = user && podeUsarFavoritas(user) ? await listObrasFavoritas(user.id) : [];
   const datas = isAdmin ? await listDatasImportantes() : [];
+  // Contas vencidas ou vencendo nos próximos 7 dias (só admins)
+  const limite7 = new Date(new Date(hojeSP + "T12:00:00").getTime() + 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const contasProximas = isAdmin
+    ? (await listCustosFixos())
+        .filter((c) => c.status === "pendente" && c.dataVencimento <= limite7)
+        .sort((a, b) => a.dataVencimento.localeCompare(b.dataVencimento))
+    : [];
   const hojeIso = new Date().toISOString().slice(0, 10);
   const proximasDatas = datas
     .map((d) => ({ ...d, ocorrencia: proximaOcorrencia(d.data, d.recorrente) }))
@@ -110,6 +122,10 @@ export default async function InicioPage() {
         </p>
         <h1 className="mt-1 text-3xl font-semibold">O que vamos fazer hoje?</h1>
       </div>
+
+      {isAdmin && contasProximas.length > 0 && (
+        <ContasPagarInicio contas={contasProximas} hoje={hojeSP} />
+      )}
 
       {tarefasDoDia && <MinhasTarefasHoje tarefas={tarefasDoDia.slice(0, 8)} hoje={hojeSP} total={tarefasDoDia.length} />}
 

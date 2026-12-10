@@ -69,14 +69,18 @@ export async function GET(req: NextRequest) {
   try {
     const { data: assinaturas } = await supabase.rpc("push_assinaturas_admin", { p_secret: secret });
     const { data: financeiros } = await supabase.rpc("alertas_financeiros_hoje", { p_secret: secret });
+    // Contas a pagar: 3 dias antes, no dia e resumo das vencidas. Se essa
+    // função ainda não existir no banco, fica o aviso antigo ("hoje é dia de pagar").
+    const { data: contas, error: erroContas } = await supabase.rpc("alertas_contas_pagar", {
+      p_secret: secret,
+    });
+    type Aviso = { tipo?: string; titulo: string; descricao: string; valor: number; link: string };
     const BRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const avisos = [
-      ...((financeiros ?? []) as {
-        titulo: string;
-        descricao: string;
-        valor: number;
-        link: string;
-      }[]).map((f) => ({
+      ...((financeiros ?? []) as Aviso[])
+        .filter((f) => erroContas || f.tipo !== "conta_pagar")
+        .concat(erroContas ? [] : ((contas ?? []) as Aviso[]))
+        .map((f) => ({
         titulo: f.titulo,
         descricao: `${f.descricao} — ${BRL(Number(f.valor))}`,
         link: f.link,
